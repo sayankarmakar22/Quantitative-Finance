@@ -5,6 +5,7 @@ import pandas as pd
 import numpy as np
 
 
+
 class MovingAverage:
     def __init__(self, dataset):
         self.dataset = pd.read_csv(dataset).round(3)
@@ -32,11 +33,26 @@ class MovingAverage:
         sell = self.dataset[self.dataset["CrossOver"] == -1]
         sell.to_csv(f"Signals/sell-{ticker}_ma_20_8.csv")
 
+    # VWAP week closing crossing up DMA 100 close on 1D/1W TF -> buy
+    # VWAP week closing crossing down DMA 100 close on 1D/1W TF -> sell
+    def vwap_dma_crossover(self,dma,vwap):
+        self.dataset[f'dma_{dma}'] = self.dataset["Close"].rolling(window=dma).mean().round(2)
 
+        self.dataset[f"vwap_{vwap}"] = (((((self.dataset["High"] + self.dataset["Low"] + self.dataset["Close"])/3).__round__(2)) * self.dataset["Volume"]).rolling(window=vwap).sum()
+                                        / self.dataset["Volume"].rolling(window=vwap).sum()
+                                        ).round(2)
+        self.dataset["buy_vwap_dma"] = False
+        self.dataset["sell_vwap_dma"] = False
 
+        self.dataset.loc[self.dataset[f'vwap_{vwap}'] > self.dataset[f'dma_{dma}'],'buy_vwap_dma'] = True
+        # self.dataset.loc[self.dataset[f'vwap_{vwap}'] < self.dataset[f'dma_{dma}'],'sell_vwap_dma'] = True
 
+        print(self.dataset["buy_vwap_dma"].value_counts())
+        buy = self.dataset[self.dataset["buy_vwap_dma"]]
+        # buy = list((self.dataset["buy_vwap_dma"] == True).drop(False))
+        # print(buy)
+        buy_max = buy["High"].rolling(7).max()
+        print(buy_max)
+        buy_max.to_csv("Signals/VWAP_DMA_BUY.csv")
 
-
-# ma = MovingAverage("Data-TataSteel/tatasteel.ns10y1d.csv")
-# ma.cal_weekly_volatility()
 
